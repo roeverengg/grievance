@@ -17,36 +17,17 @@ import {
 
 const STATUS_CONFIG = {
     Pending: {
-        color: 'amber',
-        bg: 'bg-amber-50',
-        text: 'text-amber-700',
-        border: 'border-amber-200',
-        dot: 'bg-amber-500',
-        icon: Clock,
+        bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', dot: 'bg-amber-500', icon: Clock,
     },
     'In-Progress': {
-        color: 'blue',
-        bg: 'bg-blue-50',
-        text: 'text-blue-700',
-        border: 'border-blue-200',
-        dot: 'bg-blue-500',
-        icon: AlertCircle,
+        bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200', dot: 'bg-blue-500', icon: AlertCircle,
     },
     Resolved: {
-        color: 'green',
-        bg: 'bg-green-50',
-        text: 'text-green-700',
-        border: 'border-green-200',
-        dot: 'bg-green-500',
-        icon: CheckCircle2,
+        bg: 'bg-green-50', text: 'text-green-700', border: 'border-green-200', dot: 'bg-green-500', icon: CheckCircle2,
     },
 }
 
-const CATEGORY_ICONS = {
-    Academic: FileText,
-    Hostel: Home,
-    Infrastructure: Wrench,
-}
+const CATEGORY_ICONS = { Academic: FileText, Hostel: Home, Infrastructure: Wrench }
 
 function StatusBadge({ status }) {
     const config = STATUS_CONFIG[status] || STATUS_CONFIG.Pending
@@ -65,13 +46,14 @@ export default function Dashboard({ session }) {
     const [filter, setFilter] = useState('All')
     const [updating, setUpdating] = useState(null)
 
+    const isTeam = profile?.role === 'grievance_team'
+
     useEffect(() => {
         fetchData()
     }, [session])
 
     const fetchData = async () => {
         setLoading(true)
-        // Fetch profile
         const { data: profileData } = await supabase
             .from('profiles')
             .select('*')
@@ -80,12 +62,22 @@ export default function Dashboard({ session }) {
 
         setProfile(profileData)
 
-        // Fetch grievances
-        const { data: grievanceData } = await supabase
-            .from('grievances')
-            .select('*')
-            .order('created_at', { ascending: false })
+        // Grievance team: join with profiles to show student info
+        let query
+        if (profileData?.role === 'grievance_team') {
+            query = supabase
+                .from('grievances')
+                .select('*, profiles:student_id(full_name, roll_number)')
+                .order('created_at', { ascending: false })
+        } else {
+            // Student: own grievances only (RLS handles this)
+            query = supabase
+                .from('grievances')
+                .select('*')
+                .order('created_at', { ascending: false })
+        }
 
+        const { data: grievanceData } = await query
         setGrievances(grievanceData || [])
         setLoading(false)
     }
@@ -107,8 +99,6 @@ export default function Dashboard({ session }) {
 
     const filteredGrievances =
         filter === 'All' ? grievances : grievances.filter((g) => g.status === filter)
-
-    const isAdmin = profile?.role === 'admin'
 
     const stats = {
         total: grievances.length,
@@ -136,11 +126,11 @@ export default function Dashboard({ session }) {
                 >
                     <div>
                         <h1 className="text-2xl font-bold text-gray-900">
-                            {isAdmin ? 'Admin Dashboard' : 'My Grievances'}
+                            {isTeam ? 'Grievance Management' : 'My Grievances'}
                         </h1>
                         <p className="text-gray-500 text-sm mt-1">
-                            {isAdmin
-                                ? 'Manage and resolve student grievances'
+                            {isTeam
+                                ? 'Review and resolve student grievances'
                                 : `Welcome back, ${profile?.full_name || 'Student'}`}
                         </p>
                     </div>
@@ -152,7 +142,7 @@ export default function Dashboard({ session }) {
                         >
                             <RefreshCw className="w-4 h-4" />
                         </button>
-                        {!isAdmin && (
+                        {!isTeam && (
                             <Link
                                 to="/submit"
                                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-semibold shadow-lg shadow-blue-500/30 hover:shadow-blue-500/50 transition-all"
@@ -177,10 +167,7 @@ export default function Dashboard({ session }) {
                         { label: 'In Progress', value: stats.inProgress, color: 'blue', icon: AlertCircle },
                         { label: 'Resolved', value: stats.resolved, color: 'green', icon: CheckCircle2 },
                     ].map(({ label, value, color, icon: Icon }) => (
-                        <div
-                            key={label}
-                            className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm hover:shadow-md transition-shadow"
-                        >
+                        <div key={label} className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm hover:shadow-md transition-shadow">
                             <div className="flex items-center justify-between mb-2">
                                 <span className="text-xs font-medium text-gray-400 uppercase tracking-wide">{label}</span>
                                 <Icon className={`w-4 h-4 text-${color}-500`} />
@@ -220,7 +207,7 @@ export default function Dashboard({ session }) {
                             </div>
                             <h3 className="text-base font-semibold text-gray-700 mb-1">No grievances found</h3>
                             <p className="text-sm text-gray-400">
-                                {isAdmin ? 'No grievances match this filter.' : 'You haven\'t submitted any grievances yet.'}
+                                {isTeam ? 'No grievances match this filter.' : 'You haven\'t submitted any grievances yet.'}
                             </p>
                         </motion.div>
                     ) : (
@@ -242,17 +229,21 @@ export default function Dashboard({ session }) {
                                             <div className="flex-1 min-w-0">
                                                 <h3 className="text-sm font-semibold text-gray-900 truncate">{g.title}</h3>
                                                 <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{g.description}</p>
-                                                <div className="flex items-center gap-3 mt-2.5">
+                                                <div className="flex items-center gap-3 mt-2.5 flex-wrap">
                                                     <span className="text-[11px] text-gray-400">
                                                         {new Date(g.created_at).toLocaleDateString('en-IN', {
-                                                            day: 'numeric',
-                                                            month: 'short',
-                                                            year: 'numeric',
+                                                            day: 'numeric', month: 'short', year: 'numeric',
                                                         })}
                                                     </span>
                                                     <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 font-medium">
                                                         {g.category}
                                                     </span>
+                                                    {/* Show student info for grievance team */}
+                                                    {isTeam && g.profiles && (
+                                                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 font-medium">
+                                                            {g.profiles.full_name} {g.profiles.roll_number ? `(${g.profiles.roll_number})` : ''}
+                                                        </span>
+                                                    )}
                                                     {g.attachment_url && (
                                                         <a
                                                             href={g.attachment_url}
@@ -268,7 +259,7 @@ export default function Dashboard({ session }) {
                                         </div>
 
                                         <div className="flex items-center gap-3 shrink-0">
-                                            {isAdmin ? (
+                                            {isTeam ? (
                                                 <div className="flex items-center gap-2">
                                                     {updating === g.id && (
                                                         <Loader2 className="w-3.5 h-3.5 text-blue-500 animate-spin" />

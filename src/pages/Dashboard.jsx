@@ -142,7 +142,7 @@ export default function Dashboard({ session }) {
                         >
                             <RefreshCw className="w-4 h-4" />
                         </button>
-                        {!isTeam && (
+                        {!isTeam && profile?.role === 'student' && (
                             <Link
                                 to="/submit"
                                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-semibold shadow-lg shadow-blue-500/30 hover:shadow-blue-500/50 transition-all"
@@ -185,8 +185,8 @@ export default function Dashboard({ session }) {
                             key={f}
                             onClick={() => setFilter(f)}
                             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${filter === f
-                                    ? 'bg-blue-600 text-white shadow-md shadow-blue-500/30'
-                                    : 'bg-white text-gray-500 border border-gray-200 hover:border-blue-300 hover:text-blue-600'
+                                ? 'bg-blue-600 text-white shadow-md shadow-blue-500/30'
+                                : 'bg-white text-gray-500 border border-gray-200 hover:border-blue-300 hover:text-blue-600'
                                 }`}
                         >
                             {f}

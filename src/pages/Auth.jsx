@@ -9,6 +9,7 @@ export default function Auth() {
     const [password, setPassword] = useState('')
     const [fullName, setFullName] = useState('')
     const [rollNumber, setRollNumber] = useState('')
+    const [selectedRole, setSelectedRole] = useState('student')
     const [loading, setLoading] = useState(false)
     const [message, setMessage] = useState({ text: '', type: '' })
 
@@ -19,8 +20,21 @@ export default function Auth() {
 
         try {
             if (isLogin) {
-                const { error } = await supabase.auth.signInWithPassword({ email, password })
+                // 1. Sign in
+                const { data: { user }, error } = await supabase.auth.signInWithPassword({ email, password })
                 if (error) throw error
+
+                // 2. Check role
+                const { data: profile } = await supabase
+                    .from('profiles')
+                    .select('role')
+                    .eq('id', user.id)
+                    .single()
+
+                if (profile?.role !== selectedRole) {
+                    await supabase.auth.signOut()
+                    throw new Error(`Access denied. You are not registered as a ${selectedRole.replace('_', ' ')}.`)
+                }
             } else {
                 const { error } = await supabase.auth.signUp({
                     email,
@@ -70,8 +84,8 @@ export default function Auth() {
                         <button
                             onClick={() => setIsLogin(true)}
                             className={`flex-1 py-3.5 text-sm font-semibold transition-colors flex items-center justify-center gap-2 ${isLogin
-                                    ? 'text-blue-700 border-b-2 border-blue-600 bg-blue-50/50'
-                                    : 'text-gray-400 hover:text-gray-600'
+                                ? 'text-blue-700 border-b-2 border-blue-600 bg-blue-50/50'
+                                : 'text-gray-400 hover:text-gray-600'
                                 }`}
                         >
                             <LogIn className="w-4 h-4" />
@@ -80,8 +94,8 @@ export default function Auth() {
                         <button
                             onClick={() => setIsLogin(false)}
                             className={`flex-1 py-3.5 text-sm font-semibold transition-colors flex items-center justify-center gap-2 ${!isLogin
-                                    ? 'text-blue-700 border-b-2 border-blue-600 bg-blue-50/50'
-                                    : 'text-gray-400 hover:text-gray-600'
+                                ? 'text-blue-700 border-b-2 border-blue-600 bg-blue-50/50'
+                                : 'text-gray-400 hover:text-gray-600'
                                 }`}
                         >
                             <UserPlus className="w-4 h-4" />
@@ -136,6 +150,26 @@ export default function Auth() {
                             )}
                         </AnimatePresence>
 
+                        {/* Role Selection (Login Only) */}
+                        {isLogin && (
+                            <div>
+                                <label className="block text-xs font-medium text-gray-600 mb-1.5">Login As</label>
+                                <div className="relative">
+                                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                                    <select
+                                        value={selectedRole}
+                                        onChange={(e) => setSelectedRole(e.target.value)}
+                                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition-all appearance-none"
+                                    >
+                                        <option value="student">Student</option>
+                                        <option value="admin">Admin</option>
+                                        <option value="principal">Principal</option>
+                                        <option value="grievance_team">Grievance Team</option>
+                                    </select>
+                                </div>
+                            </div>
+                        )}
+
                         {/* Email */}
                         <div>
                             <label className="block text-xs font-medium text-gray-600 mb-1.5">Email</label>
@@ -175,8 +209,8 @@ export default function Auth() {
                                 initial={{ opacity: 0, y: -5 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 className={`text-sm px-4 py-2.5 rounded-xl ${message.type === 'error'
-                                        ? 'bg-red-50 text-red-600 border border-red-100'
-                                        : 'bg-green-50 text-green-600 border border-green-100'
+                                    ? 'bg-red-50 text-red-600 border border-red-100'
+                                    : 'bg-green-50 text-green-600 border border-green-100'
                                     }`}
                             >
                                 {message.text}
